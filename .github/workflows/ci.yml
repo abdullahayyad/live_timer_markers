@@ -49,10 +49,14 @@ jobs:
           flutter-version: 3.22.x
           cache: true
 
+      # The example uses package:material_ui, which needs Flutter 3.47, so
+      # this job checks the package itself without it. flutter pub get and
+      # flutter test resolve example/ on their own, so take it out first.
+      - name: Leave out the example
+        run: rm -rf example
+
       - name: Install dependencies
-        run: |
-          flutter pub get
-          cd example && flutter pub get
+        run: flutter pub get
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos

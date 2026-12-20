@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:live_timer_markers/live_timer_markers.dart';
 
@@ -61,7 +61,11 @@ class _TimerMapPageState extends State<TimerMapPage> {
             position: LatLng(37.4185, -122.0900),
           ),
           until: now.add(const Duration(minutes: 25)),
-          style: const TimerMarkerStyle(backgroundColor: Color(0xFF1E88E5)),
+          // Past the pickup time it shows how late it is, in red.
+          overtime: true,
+          styleBuilder: (left) => left.isNegative
+              ? const TimerMarkerStyle(backgroundColor: Color(0xFFE53935))
+              : const TimerMarkerStyle(backgroundColor: Color(0xFF1E88E5)),
         ),
       ],
     );
@@ -79,10 +83,8 @@ class _TimerMapPageState extends State<TimerMapPage> {
       appBar: AppBar(title: const Text('live_timer_markers')),
       body: ValueListenableBuilder<Set<Marker>>(
         valueListenable: _timers,
-        builder: (context, markers, _) => GoogleMap(
-          initialCameraPosition: _camera,
-          markers: markers,
-        ),
+        builder: (context, markers, _) =>
+            GoogleMap(initialCameraPosition: _camera, markers: markers),
       ),
     );
   }

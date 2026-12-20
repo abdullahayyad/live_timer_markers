@@ -1,5 +1,6 @@
 # live_timer_markers
 
+[![pub package](https://img.shields.io/pub/v/live_timer_markers.svg)](https://pub.dev/packages/live_timer_markers)
 [![CI](https://github.com/abdullahayyad/live_timer_markers/actions/workflows/ci.yml/badge.svg)](https://github.com/abdullahayyad/live_timer_markers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/abdullahayyad/live_timer_markers/blob/main/LICENSE)
 
@@ -25,6 +26,8 @@ every second, and gives you a normal `Set<Marker>` to pass to `GoogleMap`.
   shadow.
 - 🚦 **Styles that change with time**: turn a marker red after 15 minutes with
   `styleBuilder`.
+- ⏰ **Late timers**: with `overtime: true` a countdown goes on past zero
+  (`-01:23`), and `onFinished` tells you when its time is up.
 - ⚡ **Efficient**: icons are cached and shared, and markers whose text didn't
   change are not sent to the map again.
 - 🧩 **Keeps your marker**: id, position, `onTap`, info window and the rest
@@ -33,13 +36,12 @@ every second, and gives you a normal `Set<Marker>` to pass to `GoogleMap`.
 
 ## Install
 
-Until the package is on pub.dev, add it from GitHub:
-
 ```yaml
 dependencies:
-  live_timer_markers:
-    git: https://github.com/abdullahayyad/live_timer_markers
+  live_timer_markers: ^0.2.0
 ```
+
+or run `flutter pub add live_timer_markers`.
 
 It needs Flutter 3.22 or newer and `google_maps_flutter` 2.7 or newer. Set up
 Google Maps itself as described in the
@@ -145,6 +147,32 @@ TimerMarker.countUp(
 )
 ```
 
+### Late timers
+
+By default a countdown stops at `00:00`. With `overtime: true` it keeps going
+and shows how late it is as a negative duration (`-01:23`), which a
+`styleBuilder` can spot with `isNegative`:
+
+```dart
+TimerMarker.countDown(
+  marker: pickupMarker,
+  until: pickupTime,
+  overtime: true,
+  styleBuilder: (left) => left.isNegative
+      ? const TimerMarkerStyle(backgroundColor: Color(0xFFE53935))
+      : const TimerMarkerStyle(),
+)
+```
+
+To act when a countdown's time is up, pass `onFinished` to the controller.
+It is called once for each countdown, within one tick of its end time:
+
+```dart
+LiveTimerMarkersController(
+  onFinished: (timer) => showPickupDue(timer.markerId),
+)
+```
+
 ### Custom labels
 
 Labels are `mm:ss`, or `hh:mm:ss` from one hour. Pass a formatter to change
@@ -161,7 +189,7 @@ TimerMarker.countDown(
 ## Good to know
 
 - **Countdowns** round up, so the label reaches `00:00` exactly when the time
-  is up, and then stays there.
+  is up, and then stays there unless `overtime` is on.
 - **Pixel ratio**: icons are drawn at the main screen's pixel ratio. If your
   app shows maps on other screens, pass
   `pixelRatio: MediaQuery.devicePixelRatioOf(context)`.
@@ -181,7 +209,8 @@ that they did not change and leaves them alone.
 ## Example app
 
 The [example](example) folder has a map with two orders counting up (one
-turns red after 15 minutes) and a pickup counting down.
+turns red after 15 minutes) and a pickup counting down that turns red once
+it is late. It needs Flutter 3.47 or newer, for `package:material_ui`.
 
 ## Contributing
 

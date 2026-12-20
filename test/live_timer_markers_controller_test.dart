@@ -168,4 +168,63 @@ void main() {
     await controller.refresh();
     expect(controller.value, isEmpty);
   });
+
+  test('reports each countdown once when its time is up', () async {
+    final finished = <String>[];
+    final end = start.add(const Duration(seconds: 2));
+    final controller = LiveTimerMarkersController(
+      markers: [
+        TimerMarker.countDown(marker: marker('pickup'), until: end),
+        TimerMarker.countUp(marker: marker('order'), since: start),
+      ],
+      pixelRatio: 2,
+      clock: () => now,
+      autoStart: false,
+      onFinished: (timer) => finished.add(timer.markerId.value),
+    );
+    addTearDown(controller.dispose);
+
+    await controller.refresh();
+    expect(finished, isEmpty);
+
+    now = end;
+    await controller.refresh();
+    expect(finished, ['pickup']);
+
+    now = end.add(const Duration(seconds: 5));
+    await controller.refresh();
+    expect(finished, ['pickup']);
+
+    // A new end time lets it finish again; the same one does not.
+    controller.addOrUpdate(
+      TimerMarker.countDown(marker: marker('pickup'), until: end),
+    );
+    await controller.refresh();
+    expect(finished, ['pickup']);
+    controller.addOrUpdate(
+      TimerMarker.countDown(
+        marker: marker('pickup'),
+        until: now.add(const Duration(seconds: 1)),
+      ),
+    );
+    await controller.refresh();
+    expect(finished, ['pickup']);
+    now = now.add(const Duration(seconds: 1));
+    await controller.refresh();
+    expect(finished, ['pickup', 'pickup']);
+  });
+
+  test('overtime countdowns show how late they are', () async {
+    final end = start.add(const Duration(seconds: 1));
+    final controller = createController([
+      TimerMarker.countDown(marker: marker('a'), until: end, overtime: true),
+    ]);
+    await controller.refresh();
+    final before = controller.value.single.icon;
+
+    now = end.add(const Duration(seconds: 1));
+    await controller.refresh();
+    expect(identical(controller.value.single.icon, before), isFalse);
+    expect(controller.value.single.icon, isNot(BitmapDescriptor.defaultMarker));
+  });
 }

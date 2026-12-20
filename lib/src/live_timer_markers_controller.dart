@@ -39,6 +39,8 @@ class LiveTimerMarkersController extends ChangeNotifier
   /// current time and is mainly useful in tests.
   ///
   /// Unless [autoStart] is false, the labels start updating right away.
+  ///
+  /// [onFinished] is called once for each countdown whose time is up.
   LiveTimerMarkersController({
     Iterable<TimerMarker> markers = const <TimerMarker>[],
     this.style = const TimerMarkerStyle(),
@@ -49,6 +51,7 @@ class LiveTimerMarkersController extends ChangeNotifier
     TimerMarkerPainter painter = const TimerMarkerPainter(),
     DateTime Function()? clock,
     bool autoStart = true,
+    this.onFinished,
   })  : assert(maxCachedIcons > 0),
         pixelRatio = pixelRatio ?? _mainViewPixelRatio(),
         _painter = painter,
@@ -76,9 +79,20 @@ class LiveTimerMarkersController extends ChangeNotifier
   /// are dropped first.
   final int maxCachedIcons;
 
+  /// Called once for each countdown whose time is up, for example to tell
+  /// the driver that a pickup is due.
+  ///
+  /// The controller checks on every update, so the call comes within one
+  /// [tickInterval] of the end time, or on the first update for a countdown
+  /// added after its time. Replacing a marker with one that has a different
+  /// end time lets it finish again.
+  final void Function(TimerMarker marker)? onFinished;
+
   final TimerMarkerPainter _painter;
   final DateTime Function() _clock;
   final Map<MarkerId, TimerMarker> _entries = <MarkerId, TimerMarker>{};
+  // The end times of the countdowns already reported to onFinished.
+  final Map<MarkerId, DateTime> _finished = <MarkerId, DateTime>{};
   final Map<_IconKey, TimerMarkerIcon> _cache = <_IconKey, TimerMarkerIcon>{};
   final Map<_IconKey, Future<TimerMarkerIcon>> _pending =
       <_IconKey, Future<TimerMarkerIcon>>{};
@@ -221,6 +235,7 @@ class LiveTimerMarkersController extends ChangeNotifier
     final version = _version;
     final now = _clock();
     final entries = _entries.values.toList(growable: false);
+    _reportFinished(entries, now);
     final icons = await Future.wait<TimerMarkerIcon>(
       entries.map((entry) => _iconFor(entry, now)),
     );
@@ -237,6 +252,34 @@ class LiveTimerMarkersController extends ChangeNotifier
     }
     _value = Set<Marker>.unmodifiable(next);
     notifyListeners();
+  }
+
+  void _reportFinished(List<TimerMarker> entries, DateTime now) {
+    _finished.removeWhere(
+      (id, time) => _entries[id]?.time != time,
+    );
+    final callback = onFinished;
+    for (final entry in entries) {
+      if (!entry.isFinishedAt(now) || _finished.containsKey(entry.markerId)) {
+        continue;
+      }
+      _finished[entry.markerId] = entry.time;
+      if (callback == null) {
+        continue;
+      }
+      try {
+        callback(entry);
+      } catch (error, stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'live_timer_markers',
+            context: ErrorDescription('while calling onFinished'),
+          ),
+        );
+      }
+    }
   }
 
   static Marker _withIcon(TimerMarker entry, TimerMarkerIcon icon) {

@@ -2,7 +2,7 @@ name: live_timer_markers
 description: >-
   Live count-up and countdown timer markers for google_maps_flutter. Shows
   ticking labels like 04:27 on map markers, rendered efficiently and cached.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/abdullahayyad/live_timer_markers
 issue_tracker: https://github.com/abdullahayyad/live_timer_markers/issues
 topics:

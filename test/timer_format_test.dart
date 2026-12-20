@@ -32,8 +32,10 @@ void main() {
       );
     });
 
-    test('shows negative durations as zero', () {
-      expect(formatTimerLabel(const Duration(seconds: -5)), '00:00');
+    test('shows negative durations with a minus sign', () {
+      expect(formatTimerLabel(const Duration(seconds: -5)), '-00:05');
+      expect(formatTimerLabel(const Duration(hours: -1)), '-01:00:00');
+      expect(formatTimerLabel(const Duration(milliseconds: -400)), '00:00');
     });
   });
 }

@@ -11,7 +11,7 @@ enum TimerDirection {
   countUp,
 
   /// Shows the time left until [TimerMarker.time], for example until a
-  /// pickup. Stops at zero.
+  /// pickup. Stops at zero, unless [TimerMarker.overtime] is set.
   countDown,
 }
 
@@ -32,6 +32,7 @@ class TimerMarker {
     this.style,
     this.styleBuilder,
     this.formatter,
+    this.overtime = false,
   });
 
   /// A marker that shows the time elapsed since [since].
@@ -50,12 +51,17 @@ class TimerMarker {
         );
 
   /// A marker that shows the time left until [until], stopping at zero.
+  ///
+  /// With [overtime] it goes on past zero and shows how late it is as a
+  /// negative duration, `-01:23` with the default formatter. A
+  /// [styleBuilder] can check [Duration.isNegative] to mark late timers.
   const TimerMarker.countDown({
     required Marker marker,
     required DateTime until,
     TimerMarkerStyle? style,
     TimerStyleBuilder? styleBuilder,
     TimerLabelFormatter? formatter,
+    bool overtime = false,
   }) : this(
           marker: marker,
           time: until,
@@ -63,6 +69,7 @@ class TimerMarker {
           style: style,
           styleBuilder: styleBuilder,
           formatter: formatter,
+          overtime: overtime,
         );
 
   /// The marker to show.
@@ -87,6 +94,11 @@ class TimerMarker {
   /// formatter, which is [formatTimerLabel] by default.
   final TimerLabelFormatter? formatter;
 
+  /// Whether a countdown goes on past zero with negative durations.
+  ///
+  /// Has no effect on timers that count up.
+  final bool overtime;
+
   /// The id of [marker].
   MarkerId get markerId => marker.markerId;
 
@@ -94,12 +106,21 @@ class TimerMarker {
   ///
   /// Counting up, this is the time elapsed since [time], rounded down.
   /// Counting down, it is the time left until [time], rounded up, so the
-  /// label reaches `00:00` exactly when the time is up. It is never negative.
+  /// label reaches `00:00` exactly when the time is up. It is never negative,
+  /// except for a countdown with [overtime], which then shows the time since
+  /// [time] as a negative duration, rounded down to whole seconds.
   Duration durationAt(DateTime now) {
     return switch (direction) {
       TimerDirection.countUp => _roundDown(now.difference(time)),
-      TimerDirection.countDown => _roundUp(time.difference(now)),
+      TimerDirection.countDown => overtime && now.isAfter(time)
+          ? -_roundDown(now.difference(time))
+          : _roundUp(time.difference(now)),
     };
+  }
+
+  /// Whether this is a countdown whose time is up at [now].
+  bool isFinishedAt(DateTime now) {
+    return direction == TimerDirection.countDown && !now.isBefore(time);
   }
 
   static Duration _roundDown(Duration duration) {

@@ -49,5 +49,40 @@ void main() {
       final later = end.add(const Duration(minutes: 3));
       expect(timer.durationAt(later), Duration.zero);
     });
+
+    test('is finished from the end time on', () {
+      expect(timer.isFinishedAt(start), isFalse);
+      expect(timer.isFinishedAt(end), isTrue);
+      expect(
+        TimerMarker.countUp(marker: marker, since: start).isFinishedAt(end),
+        isFalse,
+      );
+    });
+  });
+
+  group('TimerMarker.countDown with overtime', () {
+    final end = start.add(const Duration(minutes: 10));
+    final timer = TimerMarker.countDown(
+      marker: marker,
+      until: end,
+      overtime: true,
+    );
+
+    test('counts down as usual before the end', () {
+      expect(timer.durationAt(start), const Duration(minutes: 10));
+      expect(timer.durationAt(end), Duration.zero);
+    });
+
+    test('goes negative past the end, in whole seconds', () {
+      final later = end.add(const Duration(minutes: 1, milliseconds: 23900));
+      expect(
+        timer.durationAt(later),
+        const Duration(minutes: -1, seconds: -23),
+      );
+      expect(formatTimerLabel(timer.durationAt(later)), '-01:23');
+      // Less than a second late still reads zero.
+      final justLate = end.add(const Duration(milliseconds: 400));
+      expect(timer.durationAt(justLate), Duration.zero);
+    });
   });
 }
